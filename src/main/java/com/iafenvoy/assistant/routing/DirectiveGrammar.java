@@ -9,7 +9,9 @@ import net.minecraft.resources.Identifier;
 import java.util.*;
 import java.util.function.BiFunction;
 
-/** Parses complete commands by composing literal phrases and host-resolved fields. */
+/**
+ * Parses complete commands by composing literal phrases and host-resolved fields.
+ */
 public final class DirectiveGrammar {
     private static final int MAX_STEPS = 24000;
     private static final int MAX_FIELD_LENGTH = 80;
@@ -24,7 +26,9 @@ public final class DirectiveGrammar {
         this.productions = List.copyOf(productions);
     }
 
-    /** Makes an overlay for the operations actually enabled by the host. */
+    /**
+     * Makes an overlay for the operations actually enabled by the host.
+     */
     public DirectiveGrammar withOperationWords(Map<Identifier, List<String>> operations) {
         if (operations.isEmpty()) return this;
         List<Production> rules = new ArrayList<>(this.productions);
@@ -41,7 +45,8 @@ public final class DirectiveGrammar {
         if (text.isEmpty()) return Parse.NO_MATCH;
         Search search = new Search(text, resolve);
         search.scan(this.productions);
-        if (search.results.isEmpty()) return search.exhausted() ? new Parse(ParseStatus.LIMIT, Map.of()) : Parse.NO_MATCH;
+        if (search.results.isEmpty())
+            return search.exhausted() ? new Parse(ParseStatus.LIMIT, Map.of()) : Parse.NO_MATCH;
         if (search.exhausted()) return new Parse(ParseStatus.LIMIT, Map.of());
         if (search.results.size() > 1) return new Parse(ParseStatus.AMBIGUOUS, Map.of());
         return new Parse(ParseStatus.MATCH, search.results.iterator().next());

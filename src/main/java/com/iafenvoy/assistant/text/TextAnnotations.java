@@ -12,8 +12,10 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
-/** Annotations use UTF-16 offsets in the accompanying, unmodified text. */
-public record TextAnnotations(List<Annotation> values) {
+/**
+ * Annotations use UTF-16 offsets in the accompanying, unmodified text.
+ */
+public record TextAnnotations(List<AnnotationInstance> values) {
     public static final int MAX_TEXT_LENGTH = 256;
     static final int MAX_MATCHES = 64;
     static final int MAX_CANDIDATES = 16;
@@ -22,7 +24,7 @@ public record TextAnnotations(List<Annotation> values) {
     public static final TextAnnotations EMPTY = new TextAnnotations(List.of());
     public static final StreamCodec<RegistryFriendlyByteBuf, TextAnnotations> STREAM_CODEC =
             ByteBufCodecs.registry(AssistantResourceKeys.ANNOTATION_TYPE)
-                    .<Annotation>dispatch(Annotation::streamCodec, Function.identity())
+                    .dispatch(AnnotationInstance::streamCodec, Function.identity())
                     .apply(ByteBufCodecs.list(MAX_ANNOTATIONS)).map(TextAnnotations::new, TextAnnotations::values);
 
     public TextAnnotations {
@@ -30,10 +32,10 @@ public record TextAnnotations(List<Annotation> values) {
     }
 
     public TextAnnotations(List<Reference> references, List<Quantity> quantities) {
-        this(Stream.<Annotation>concat(references.stream(), quantities.stream()).toList());
+        this(Stream.<AnnotationInstance>concat(references.stream(), quantities.stream()).toList());
     }
 
-    public <T extends Annotation> List<T> ofType(Class<T> type) {
+    public <T extends AnnotationInstance> List<T> ofType(Class<T> type) {
         return this.values.stream().filter(type::isInstance).map(type::cast).toList();
     }
 
@@ -56,12 +58,12 @@ public record TextAnnotations(List<Annotation> values) {
                 .map(value -> value.withSpan(value.span().offset(-start))).toList());
     }
 
-    public interface Annotation {
+    public interface AnnotationInstance {
         Span span();
 
-        Annotation withSpan(Span span);
+        AnnotationInstance withSpan(Span span);
 
-        StreamCodec<? super RegistryFriendlyByteBuf, ? extends Annotation> streamCodec();
+        StreamCodec<? super RegistryFriendlyByteBuf, ? extends AnnotationInstance> streamCodec();
 
         default boolean validPayload() {
             return true;
@@ -110,7 +112,7 @@ public record TextAnnotations(List<Annotation> values) {
     record CandidateKey(Identifier registry, Identifier id, boolean tag) {
     }
 
-    public record Reference(Span span, List<Candidate> candidates) implements Annotation {
+    public record Reference(Span span, List<Candidate> candidates) implements AnnotationInstance {
         public static final StreamCodec<ByteBuf, Reference> STREAM_CODEC = StreamCodec.composite(
                 Span.STREAM_CODEC, Reference::span,
                 Candidate.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_CANDIDATES)), Reference::candidates,
@@ -138,9 +140,11 @@ public record TextAnnotations(List<Annotation> values) {
         }
     }
 
-    public record Quantity(Span span, int value) implements Annotation {
+    public record Quantity(Span span, int value) implements AnnotationInstance {
         public static final StreamCodec<ByteBuf, Quantity> STREAM_CODEC = StreamCodec.composite(
-                Span.STREAM_CODEC, Quantity::span, ByteBufCodecs.VAR_INT, Quantity::value, Quantity::new);
+                Span.STREAM_CODEC, Quantity::span,
+                ByteBufCodecs.VAR_INT, Quantity::value,
+                Quantity::new);
 
         @Override
         public Quantity withSpan(Span span) {

@@ -16,14 +16,12 @@ import net.neoforged.neoforge.event.AddServerReloadListenersEvent;
 import net.neoforged.neoforge.resource.ListenerKey;
 import org.jspecify.annotations.NonNull;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
-/** Reloadable datapack synonyms and concept weights, scoped to a host's routing entry point. */
-@EventBusSubscriber(modid = AssistantCore.MOD_ID)
+/**
+ * Reloadable datapack synonyms and concept weights, scoped to a host's routing entry point.
+ */
+@EventBusSubscriber
 public final class RoutingLexicon extends SimpleJsonResourceReloadListener<RoutingLexicon.Entry> {
     private static final String DIRECTORY = AssistantCore.MOD_ID + "/routing_lexicon";
     private static final ListenerKey<RoutingLexicon> KEY =
@@ -62,7 +60,8 @@ public final class RoutingLexicon extends SimpleJsonResourceReloadListener<Routi
         this.scopes = Map.copyOf(vocabularies);
     }
 
-    public record Vocabulary(Map<String, Map<String, List<String>>> concepts, Map<String, Map<String, Double>> weights) {
+    public record Vocabulary(Map<String, Map<String, List<String>>> concepts,
+                             Map<String, Map<String, Double>> weights) {
         private static final Vocabulary EMPTY = new Vocabulary(Map.of(), Map.of());
     }
 

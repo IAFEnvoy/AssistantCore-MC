@@ -1,24 +1,15 @@
 package com.iafenvoy.assistant.text;
 
 import com.iafenvoy.assistant.registry.AssistantRegistries;
-import com.iafenvoy.assistant.text.TextAnnotations.Annotation;
-import com.iafenvoy.assistant.text.TextAnnotations.Candidate;
-import com.iafenvoy.assistant.text.TextAnnotations.CandidateKey;
-import com.iafenvoy.assistant.text.TextAnnotations.Quantity;
-import com.iafenvoy.assistant.text.TextAnnotations.Reference;
-import com.iafenvoy.assistant.text.TextAnnotations.Span;
+import com.iafenvoy.assistant.text.TextAnnotations.*;
 import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
-/** Combines the annotations from all registered processors for the current client input. */
+/**
+ * Combines the annotations from all registered processors for the current client input.
+ */
 public final class TextAnnotationProcessors {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Comparator<Span> SPAN_ORDER = Comparator.comparingInt(Span::start).thenComparingInt(Span::end);
@@ -30,7 +21,7 @@ public final class TextAnnotationProcessors {
         if (input.text().length() > TextAnnotations.MAX_TEXT_LENGTH) return TextAnnotations.EMPTY;
         Map<Span, Map<CandidateKey, Candidate>> references = new LinkedHashMap<>();
         Map<Span, Set<Integer>> quantities = new LinkedHashMap<>();
-        Set<Annotation> extra = new LinkedHashSet<>();
+        Set<AnnotationInstance> extra = new LinkedHashSet<>();
         AssistantRegistries.ANNOTATION_PROCESSOR.listElements()
                 .sorted(Comparator.comparing(entry -> entry.key().identifier())).forEach(entry -> {
                     try {
@@ -41,7 +32,7 @@ public final class TextAnnotationProcessors {
                             LOGGER.warn("Text annotation processor {} returned invalid annotations", entry.key().identifier());
                             return;
                         }
-                        for (Annotation annotation : annotations.values()) {
+                        for (AnnotationInstance annotation : annotations.values()) {
                             switch (annotation) {
                                 case Reference reference -> {
                                     Map<CandidateKey, Candidate> candidates = references.computeIfAbsent(reference.span(), unused -> new LinkedHashMap<>());
@@ -68,9 +59,9 @@ public final class TextAnnotationProcessors {
         List<Quantity> amounts = quantities.entrySet().stream().filter(entry -> entry.getValue().size() == 1)
                 .sorted(Map.Entry.comparingByKey(SPAN_ORDER)).limit(TextAnnotations.MAX_MATCHES)
                 .map(entry -> new Quantity(entry.getKey(), entry.getValue().iterator().next())).toList();
-        List<Annotation> values = new ArrayList<>(names);
+        List<AnnotationInstance> values = new ArrayList<>(names);
         values.addAll(amounts);
-        extra.stream().sorted(Comparator.comparing(Annotation::span, SPAN_ORDER))
+        extra.stream().sorted(Comparator.comparing(AnnotationInstance::span, SPAN_ORDER))
                 .limit(TextAnnotations.MAX_ANNOTATIONS - values.size()).forEach(values::add);
         return new TextAnnotations(values);
     }

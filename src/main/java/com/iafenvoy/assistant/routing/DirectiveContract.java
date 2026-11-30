@@ -8,7 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** Declares which combinations a task can fulfill and how to serialize its arguments. */
+/**
+ * Declares which combinations a task can fulfill and how to serialize its arguments.
+ */
 public record DirectiveContract(Identifier operation, Map<String, Field> fields, List<String> arguments) {
     public static final Codec<DirectiveContract> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Identifier.CODEC.fieldOf("operation").forGetter(DirectiveContract::operation),
@@ -26,7 +28,8 @@ public record DirectiveContract(Identifier operation, Map<String, Field> fields,
         for (Map.Entry<String, String> entry : input.entrySet()) {
             if (entry.getKey().equals("operation")) continue;
             Field field = this.fields.get(entry.getKey());
-            if (field == null || field.fixed().filter(value -> !value.equals(entry.getValue())).isPresent()) return false;
+            if (field == null || field.fixed().filter(value -> !value.equals(entry.getValue())).isPresent())
+                return false;
         }
         return true;
     }

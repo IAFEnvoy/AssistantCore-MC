@@ -9,7 +9,7 @@ import com.iafenvoy.assistant.response.AgentResponse;
 import com.iafenvoy.assistant.response.CommandSuggestionsResponse;
 import com.iafenvoy.assistant.text.TextAnnotationProcessor;
 import com.iafenvoy.assistant.text.TextAnnotations;
-import com.iafenvoy.assistant.text.TextAnnotations.Annotation;
+import com.iafenvoy.assistant.text.TextAnnotations.AnnotationInstance;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Registry;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -26,7 +26,7 @@ public final class AssistantRegistries {
     public static final Registry<MapCodec<? extends AgentAction>> ACTION_TYPE = new RegistryBuilder<>(AssistantResourceKeys.ACTION_TYPE).create();
     public static final Registry<MapCodec<? extends Credential>> CREDENTIAL_TYPE = new RegistryBuilder<>(AssistantResourceKeys.CREDENTIAL_TYPE).create();
     public static final Registry<TextAnnotationProcessor> ANNOTATION_PROCESSOR = new RegistryBuilder<>(AssistantResourceKeys.ANNOTATION_PROCESSOR).create();
-    public static final Registry<StreamCodec<? super RegistryFriendlyByteBuf, ? extends Annotation>> ANNOTATION_TYPE = new RegistryBuilder<>(AssistantResourceKeys.ANNOTATION_TYPE).sync(true).create();
+    public static final Registry<StreamCodec<? super RegistryFriendlyByteBuf, ? extends AnnotationInstance>> ANNOTATION_TYPE = new RegistryBuilder<>(AssistantResourceKeys.ANNOTATION_TYPE).sync(true).create();
 
     public static final Registry<StreamCodec<? super RegistryFriendlyByteBuf, ? extends AgentRequest>> AGENT_REQUEST_TYPE = new RegistryBuilder<>(AssistantResourceKeys.AGENT_REQUEST_TYPE).sync(true).create();
     public static final Registry<StreamCodec<? super RegistryFriendlyByteBuf, ? extends AgentResponse>> AGENT_RESPONSE_TYPE = new RegistryBuilder<>(AssistantResourceKeys.AGENT_RESPONSE_TYPE).sync(true).create();
@@ -34,7 +34,7 @@ public final class AssistantRegistries {
     public static final DeferredRegister<StreamCodec<? super RegistryFriendlyByteBuf, ? extends AgentRequest>> REQUESTS = DeferredRegister.create(AssistantResourceKeys.AGENT_REQUEST_TYPE, AssistantCore.MOD_ID);
     public static final DeferredRegister<StreamCodec<? super RegistryFriendlyByteBuf, ? extends AgentResponse>> RESPONSES = DeferredRegister.create(AssistantResourceKeys.AGENT_RESPONSE_TYPE, AssistantCore.MOD_ID);
     public static final DeferredRegister<MapCodec<? extends Credential>> CREDENTIALS = DeferredRegister.create(AssistantResourceKeys.CREDENTIAL_TYPE, AssistantCore.MOD_ID);
-    public static final DeferredRegister<StreamCodec<? super RegistryFriendlyByteBuf, ? extends Annotation>> ANNOTATIONS = DeferredRegister.create(AssistantResourceKeys.ANNOTATION_TYPE, AssistantCore.MOD_ID);
+    public static final DeferredRegister<StreamCodec<? super RegistryFriendlyByteBuf, ? extends AnnotationInstance>> ANNOTATIONS = DeferredRegister.create(AssistantResourceKeys.ANNOTATION_TYPE, AssistantCore.MOD_ID);
 
     static {
         ANNOTATIONS.register("reference", () -> TextAnnotations.Reference.STREAM_CODEC);

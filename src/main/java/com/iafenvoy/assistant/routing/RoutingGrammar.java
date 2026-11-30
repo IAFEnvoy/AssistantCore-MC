@@ -20,7 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-@EventBusSubscriber(modid = AssistantCore.MOD_ID)
+@EventBusSubscriber
 public final class RoutingGrammar extends SimpleJsonResourceReloadListener<RoutingGrammar.Entry> {
     private static final Identifier ID = Identifier.fromNamespaceAndPath(AssistantCore.MOD_ID, "routing_grammar");
     private static final ListenerKey<RoutingGrammar> KEY = ListenerKey.create(ID);

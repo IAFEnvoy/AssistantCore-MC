@@ -1,10 +1,6 @@
 package com.iafenvoy.assistant.text;
 
-import com.iafenvoy.assistant.text.TextAnnotations.Candidate;
-import com.iafenvoy.assistant.text.TextAnnotations.CandidateKey;
-import com.iafenvoy.assistant.text.TextAnnotations.Quantity;
-import com.iafenvoy.assistant.text.TextAnnotations.Reference;
-import com.iafenvoy.assistant.text.TextAnnotations.Span;
+import com.iafenvoy.assistant.text.TextAnnotations.*;
 
 import java.text.Normalizer;
 import java.util.*;
