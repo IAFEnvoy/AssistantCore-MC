@@ -66,16 +66,14 @@ public final class RoutingLexicon extends SimpleJsonResourceReloadListener<Routi
     }
 
     record Entry(Identifier scope, String language, Map<String, List<String>> concepts, Map<String, Double> weights) {
-        private static final Codec<String> ALIAS = Codec.string(1, 80).validate(alias -> LexicalIndex.normalize(alias).isEmpty()
-                ? DataResult.error(() -> "Routing alias is blank") : DataResult.success(alias));
-        private static final Codec<String> CONCEPT = Codec.string(1, 64).validate(concept -> concept.matches("[a-z0-9_.-]+")
-                ? DataResult.success(concept) : DataResult.error(() -> "Invalid routing concept " + concept));
-        private static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        private static final Codec<String> ALIAS = Codec.string(1, 80).validate(alias -> LexicalIndex.normalize(alias).isEmpty() ? DataResult.error(() -> "Routing alias is blank") : DataResult.success(alias));
+        private static final Codec<String> CONCEPT = Codec.string(1, 64).validate(concept -> concept.matches("[a-z0-9_.-]+") ? DataResult.success(concept) : DataResult.error(() -> "Invalid routing concept " + concept));
+        private static final Codec<Entry> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Identifier.CODEC.fieldOf("scope").forGetter(Entry::scope),
                 Codec.string(1, 16).fieldOf("language").forGetter(Entry::language),
                 Codec.unboundedMap(CONCEPT, ALIAS.listOf(1, 128)).optionalFieldOf("concepts", Map.of()).forGetter(Entry::concepts),
                 Codec.unboundedMap(CONCEPT, Codec.doubleRange(0.1, 5.0)).optionalFieldOf("weights", Map.of()).forGetter(Entry::weights)
-        ).apply(instance, Entry::new));
+        ).apply(i, Entry::new));
     }
 
     private static final class LanguageWords {

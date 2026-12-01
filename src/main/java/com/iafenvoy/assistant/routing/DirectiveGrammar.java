@@ -61,11 +61,11 @@ public final class DirectiveGrammar {
     }
 
     public record Phrase(List<String> pattern, Map<String, String> set, int phase) {
-        public static final Codec<Phrase> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        public static final Codec<Phrase> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.string(1, 96).listOf(1, 16).fieldOf("pattern").forGetter(Phrase::pattern),
                 Codec.unboundedMap(Codec.string(1, 64), Codec.string(1, 128)).optionalFieldOf("set", Map.of()).forGetter(Phrase::set),
                 Codec.intRange(0, 16).optionalFieldOf("phase", 1).forGetter(Phrase::phase)
-        ).apply(instance, Phrase::new));
+        ).apply(i, Phrase::new));
 
         public Phrase {
             pattern = List.copyOf(pattern);

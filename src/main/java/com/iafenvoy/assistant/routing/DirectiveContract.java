@@ -12,11 +12,11 @@ import java.util.Optional;
  * Declares which combinations a task can fulfill and how to serialize its arguments.
  */
 public record DirectiveContract(Identifier operation, Map<String, Field> fields, List<String> arguments) {
-    public static final Codec<DirectiveContract> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+    public static final Codec<DirectiveContract> CODEC = RecordCodecBuilder.create(i -> i.group(
             Identifier.CODEC.fieldOf("operation").forGetter(DirectiveContract::operation),
             Codec.unboundedMap(Codec.string(1, 64), Field.CODEC).optionalFieldOf("fields", Map.of()).forGetter(DirectiveContract::fields),
             Codec.string(1, 128).listOf(0, 16).optionalFieldOf("arguments", List.of()).forGetter(DirectiveContract::arguments)
-    ).apply(instance, DirectiveContract::new));
+    ).apply(i, DirectiveContract::new));
 
     public DirectiveContract {
         fields = Map.copyOf(fields);
@@ -56,10 +56,10 @@ public record DirectiveContract(Identifier operation, Map<String, Field> fields,
     }
 
     public record Field(boolean required, Optional<String> fixed, Optional<String> fallback) {
-        private static final Codec<Field> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        private static final Codec<Field> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.BOOL.optionalFieldOf("required", false).forGetter(Field::required),
                 Codec.string(1, 128).optionalFieldOf("value").forGetter(Field::fixed),
                 Codec.string(1, 128).optionalFieldOf("default").forGetter(Field::fallback)
-        ).apply(instance, Field::new));
+        ).apply(i, Field::new));
     }
 }

@@ -54,10 +54,10 @@ public final class RoutingGrammar extends SimpleJsonResourceReloadListener<Routi
     }
 
     record Entry(Identifier scope, String language, List<DirectiveGrammar.Phrase> phrases) {
-        private static final Codec<Entry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        private static final Codec<Entry> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Identifier.CODEC.fieldOf("scope").forGetter(Entry::scope),
                 Codec.string(1, 16).fieldOf("language").forGetter(Entry::language),
                 DirectiveGrammar.Phrase.CODEC.listOf(1, 256).fieldOf("phrases").forGetter(Entry::phrases)
-        ).apply(instance, Entry::new));
+        ).apply(i, Entry::new));
     }
 }
