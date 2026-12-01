@@ -6,7 +6,7 @@ import com.iafenvoy.assistant.routing.RouteDecision;
  * Strategies select the execution path; shared stages own routing, authorization and fallback data.
  */
 public interface ConversationStrategy {
-    RouteDecision route(Routes routes);
+    RouteDecision route(Routes routes) throws Exception;
 
     boolean usesAi();
 
@@ -15,7 +15,7 @@ public interface ConversationStrategy {
     interface Routes {
         RouteDecision local();
 
-        RouteDecision assisted();
+        RouteDecision assisted() throws Exception;
 
         RouteDecision chat();
     }

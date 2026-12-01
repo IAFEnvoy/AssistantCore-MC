@@ -73,7 +73,7 @@ public final class ReActLoop {
     private sealed interface Step<A, O> permits Final, Call {
         String type();
 
-        default boolean perform(ReActContext<O> context) {
+        default boolean perform(ReActContext<O> context) throws Exception {
             throw new AssistantException(Reason.MODEL_INVALID);
         }
     }
@@ -92,7 +92,7 @@ public final class ReActLoop {
         }
 
         @Override
-        public boolean perform(ReActContext<O> context) {
+        public boolean perform(ReActContext<O> context) throws Exception {
             return context.perform(this.tool, this.input);
         }
     }

@@ -1,7 +1,7 @@
 # Assistant Core
 
 Assistant Core is a standalone NeoForge dependency mod for Minecraft 26.1.2. It provides Agent networking, local and
-model-assisted routing, workflow and tool execution, AI access controls, and speech providers.
+model-assisted routing, workflow and tool execution, web search, AI access controls, and speech providers.
 
 | Capability                    | API                                                                                                                       |
 |-------------------------------|---------------------------------------------------------------------------------------------------------------------------|
@@ -10,6 +10,7 @@ model-assisted routing, workflow and tool execution, AI access controls, and spe
 | Network transport             | `AssistantChannel`, `ConnectionSessions`, `AgentRequest`, `AgentResponse`, `ResultResponses`                              |
 | Execution and persistence     | `InteractiveRequests`, `WorkflowExecutor`, `EventExecutor`, `ToolExecutor`, `ModelExecutor`, `AgentStore`, `AgentJournal` |
 | ReAct                         | `ReActLoop`, `ReActContext`, `ReActTool`                                                                                  |
+| Web search and research       | `SearchProvider`, `SearchSettings`, `DeepSeekSearchClient`, `SelectingSearchProvider`, `SearchGateway`, `SearchResearch` |
 | AI access                     | `ConversationMode`, `AiAccess`, `AiAccessData`, `AiStatus`, `ModelQuota`, `AiManagementCommands`                          |
 | Registration                  | `AssistantResourceKeys`, `AgentAction`, `Credential`, `CredentialManager`, `ScopedRegistry`                               |
 | Text to speech                | `TtsProvider`, `DeepSeekTtsProvider`, `AliyunTtsProvider`, `SpeechAudio`                                                  |
@@ -31,8 +32,8 @@ Use `ModuleRegistry` and `ToolRegistry` for per-instance workflow and tool regis
 or exported implementation and can be frozen once assembly is complete. Use a `CredentialManager` for each service to
 map credential implementations to provider factories.
 
-`AssistantServices.TTS` and `AssistantServices.ASR` are shared provider factories. Assistant Core registers DeepSeek for
-both capabilities, DashScope for TTS, and Aliyun NLS for ASR. Supply a matching `SpeechCredentials` value with the
+`AssistantServices.SEARCH`, `AssistantServices.TTS` and `AssistantServices.ASR` are shared provider factories. Assistant
+Core registers DeepSeek for all three capabilities, DashScope for TTS, and Aliyun NLS for ASR. Supply a matching `SpeechCredentials` value with the
 host's credentials, or register another credential class and its factory on the relevant manager. Each call to `create`
 returns a new provider that the caller closes after use.
 
@@ -63,6 +64,31 @@ Attach `AiManagementCommands` to the host's Brigadier root. Its host adapter sup
 permissions and the callback that refreshes online sessions. The four modes are `offline`, `standard`, `extended` and
 `free`. The host supplies its default daily limit and SavedData ID. System uses `/system ai` and keeps
 `system:ai_access` as its SavedData ID.
+
+## Web search and billing metadata
+
+`com.iafenvoy.assistant.search` contains the Search / Fetch contracts and codecs, validated `SearchSettings`, the
+DeepSeek HTTP client, request-scoped provider selection, usage accounting and research synthesis. Run network calls on
+a worker thread. `SelectingSearchProvider` takes a host factory which snapshots the selected account and connection
+settings for each request; closing it cancels active providers. Supply custom settings with
+`new DeepSeekSearchClient(settings, apiKey)`, or register another `SearchProvider` factory on `AssistantServices.SEARCH`.
+
+`SearchGateway.onUsage` accepts a listener whose `begin(player, operation)` is called before I/O and returns a completion
+observer. The observer receives immutable `Usage` with the operation, success, billable-result flag, unknown-result flag
+and completion time, including cancellation and failure. Each record represents one attempted request. Successful empty
+searches or blank pages are not billable; timeouts, transport errors and invalid responses have unknown billing outcome.
+Core never reads pricing configuration, calculates money or writes usage storage. The host may capture its price in
+`begin`, calculate the estimate on completion and persist it on its own thread.
+
+`SearchResearch.answer` shares the host's `ReActContext.Execution` budget. The host supplies prompts, authorized
+Search / Fetch callbacks, a permission guard and recovery policy. Core bounds excerpts, deduplicates sources, restricts
+fetches to exact observed URLs, validates citations and preserves acquired evidence if synthesis cannot finish. It does
+not automatically grant search access or retry paid operations. `SearchResearch.nativeAnswer` handles a model reply
+through the same result contract without an independent Search / Fetch call.
+
+DeepSeek native search request formatting, protocol detection and source/citation decoding live in `model`. Use
+`ModelClient.Options.WEB_SEARCH` only when the host authorizes it and `supportsWebSearch()` is true. Native model
+search has normal token usage through `ModelGateway`; it does not generate separate Search / Fetch usage records.
 
 ## Client microphone
 
