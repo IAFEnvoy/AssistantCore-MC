@@ -16,7 +16,7 @@ public record SemanticSettings(Mode mode, int maxCharacters, double minCoverage,
                                Set<String> languages, Map<String, Threshold> lexicalThresholds,
                                Map<String, Map<String, List<String>>> examples, int cacheEntries, int cacheSeconds,
                                int entriesPerPlayer, ModeScores modeScores) {
-    public static final String ALGORITHM = "lexical-tfidf-v1";
+    public static final String ALGORITHM = "directive-lexical-tfidf-v2";
     private static final Codec<Double> UNIT_INTERVAL;
 
     static {

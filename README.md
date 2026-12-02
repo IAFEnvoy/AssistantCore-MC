@@ -6,6 +6,7 @@ model-assisted routing, workflow and tool execution, web search, AI access contr
 | Capability                    | API                                                                                                                       |
 |-------------------------------|---------------------------------------------------------------------------------------------------------------------------|
 | Routing and commands          | `HybridRouter`, `SemanticRouter`, `IntentRouter`, `CommandRegistry`                                                       |
+| Local grammar and vocabulary  | `DirectiveRouting`, `DirectiveContract`, `DirectiveGrammar`, `RoutingGrammar`, `RoutingLexicon`                            |
 | Model requests and accounting | `ModelClient`, `OpenAiCompatibleClient`, `ModelSettings`, `ModelGateway`                                                  |
 | Network transport             | `AssistantChannel`, `ConnectionSessions`, `AgentRequest`, `AgentResponse`, `ResultResponses`                              |
 | Execution and persistence     | `InteractiveRequests`, `WorkflowExecutor`, `EventExecutor`, `ToolExecutor`, `ModelExecutor`, `AgentStore`, `AgentJournal` |
@@ -64,6 +65,36 @@ Attach `AiManagementCommands` to the host's Brigadier root. Its host adapter sup
 permissions and the callback that refreshes online sessions. The four modes are `offline`, `standard`, `extended` and
 `free`. The host supplies its default daily limit and SavedData ID. System uses `/system ai` and keeps
 `system:ai_access` as its SavedData ID.
+
+## Local routing grammar
+
+Modules can add `.directive(DirectiveRouting.literal(action, chineseWords, englishWords))` or
+`.directive(DirectiveRouting.query(inputCodec, argumentParser, chineseWords, englishWords))` to `ModuleRouting`.
+The query helper requires a `query` field and binds it through `$query`. For multiple views or structured fields,
+construct a `DirectiveRouting` with its own operation ID and `DirectiveContract`. Core validates all resulting actions
+against the module's registered codec. Grammar declarations are accepted only for interactive read-only workflows with
+normal automatic selection; confirmation and write workflows retain their existing explicit entry points.
+
+Use `new SemanticRouter(settingsSupplier)` and supply immutable vocabulary and grammar snapshots through
+`HybridRouter.reload(vocabulary, grammars)`, before `start` and after each successful host resource reload. Hosts can
+obtain their scoped resources with `RoutingLexicon.forScope(server, scope)` and `RoutingGrammar.forScope(server, scope)`.
+The original stream-based `SemanticRouter` constructor and seven-argument `ModuleRouting` constructor remain available.
+
+Datapack files live under `data/<namespace>/assistant_core/routing_grammar/*.json` and `routing_lexicon/*.json`.
+Both use `scope` and `language`. Grammar files contain `phrases` with `pattern`, optional `set`, and nondecreasing `phase`;
+patterns compose literal phrases and `<field@resolverType>` slots. Vocabulary files contain `concepts` (aliases by concept)
+and `weights` (concept weights from 0.1 to 5.0). Module-declared operation words are added to the host grammar per language.
+Override `SemanticRouter.Context.resolveRoutingField` to resolve custom slots without network I/O. Built-ins are `text`,
+`identifier` and `integer`; resolved values are selectors, never authority or permission grants.
+
+Complete grammar matches precede the exact intent cache and lexical ranking. Equally specific conflicting parses or
+parser limits fall back instead of selecting by similarity. The host-contract overload of `DirectiveGrammar.parse`
+prefers the most literal accepted parse; the original two-argument parser retains its ambiguity behavior. All paths
+retain language, complexity, read-only, availability and cancellation checks. `SHADOW` records results without routing;
+`OFF` skips grammar and lexical matching. Reload atomically replaces grammar and lexical indexes, and versions cache
+keys so an earlier snapshot cannot populate the current cache. Diagnostics use `directive-lexical-tfidf-v2` and
+`GRAMMAR_MATCH` / `GRAMMAR_AMBIGUOUS` / `GRAMMAR_LIMIT` reasons. A grammar match's numeric diagnostic fields are 1 to
+denote a complete parse, rather than measured similarity or confidence.
 
 ## Web search and billing metadata
 

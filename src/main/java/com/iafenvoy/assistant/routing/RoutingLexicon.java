@@ -63,6 +63,19 @@ public final class RoutingLexicon extends SimpleJsonResourceReloadListener<Routi
     public record Vocabulary(Map<String, Map<String, List<String>>> concepts,
                              Map<String, Map<String, Double>> weights) {
         private static final Vocabulary EMPTY = new Vocabulary(Map.of(), Map.of());
+
+        public Vocabulary {
+            Map<String, Map<String, List<String>>> copied = new HashMap<>();
+            concepts.forEach((language, values) -> {
+                Map<String, List<String>> words = new HashMap<>();
+                values.forEach((concept, aliases) -> words.put(concept, List.copyOf(aliases)));
+                copied.put(language, Map.copyOf(words));
+            });
+            concepts = Map.copyOf(copied);
+            Map<String, Map<String, Double>> modifiers = new HashMap<>();
+            weights.forEach((language, values) -> modifiers.put(language, Map.copyOf(values)));
+            weights = Map.copyOf(modifiers);
+        }
     }
 
     record Entry(Identifier scope, String language, Map<String, List<String>> concepts, Map<String, Double> weights) {

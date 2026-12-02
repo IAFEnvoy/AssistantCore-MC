@@ -8,6 +8,7 @@ import net.minecraft.resources.Identifier;
 
 import java.util.*;
 import java.util.function.BiFunction;
+import java.util.function.Predicate;
 
 /**
  * Parses complete commands by composing literal phrases and host-resolved fields.
@@ -40,10 +41,22 @@ public final class DirectiveGrammar {
     }
 
     public Parse parse(String input, BiFunction<String, String, List<String>> resolve) {
+        return this.parse(input, resolve, _ -> true, false);
+    }
+
+    /**
+     * Among complete accepted parses, prefer the most literal syntax; tied field interpretations remain ambiguous.
+     */
+    public Parse parse(String input, BiFunction<String, String, List<String>> resolve, Predicate<Map<String, String>> accepts) {
+        return this.parse(input, resolve, accepts, true);
+    }
+
+    private Parse parse(String input, BiFunction<String, String, List<String>> resolve,
+                        Predicate<Map<String, String>> accepts, boolean preferSpecific) {
         if (input.length() > TextAnnotations.MAX_TEXT_LENGTH || this.productions.isEmpty()) return Parse.NO_MATCH;
         String text = TextAnnotator.normalize(input).replaceFirst("[.!?。]+$", "").stripTrailing();
         if (text.isEmpty()) return Parse.NO_MATCH;
-        Search search = new Search(text, resolve);
+        Search search = new Search(text, resolve, accepts, preferSpecific);
         search.scan(this.productions);
         if (search.results.isEmpty())
             return search.exhausted() ? new Parse(ParseStatus.LIMIT, Map.of()) : Parse.NO_MATCH;
@@ -94,7 +107,7 @@ public final class DirectiveGrammar {
         }
     }
 
-    private record State(int position, int phase, Map<String, String> fields) {
+    private record State(int position, int phase, Map<String, String> fields, int literalCharacters) {
     }
 
     private record SlotStart(String field, int position) {
@@ -106,40 +119,53 @@ public final class DirectiveGrammar {
     private static final class Search {
         private final String text;
         private final BiFunction<String, String, List<String>> resolve;
+        private final Predicate<Map<String, String>> accepts;
+        private final boolean preferSpecific;
         private final Map<SlotStart, List<FieldMatch>> slots = new HashMap<>();
         private final Set<State> visited = new HashSet<>();
         private final ArrayDeque<State> pending = new ArrayDeque<>();
         private final Set<Map<String, String>> results = new HashSet<>();
         private int steps;
+        private int bestLiteralCharacters = -1;
 
-        private Search(String text, BiFunction<String, String, List<String>> resolve) {
+        private Search(String text, BiFunction<String, String, List<String>> resolve,
+                       Predicate<Map<String, String>> accepts, boolean preferSpecific) {
             this.text = text;
             this.resolve = resolve;
+            this.accepts = accepts;
+            this.preferSpecific = preferSpecific;
         }
 
         private void scan(List<Production> productions) {
-            this.enqueue(0, 0, Map.of());
-            while (!this.pending.isEmpty() && !this.exhausted() && this.results.size() < 2) {
+            this.enqueue(0, 0, Map.of(), 0);
+            while (!this.pending.isEmpty() && !this.exhausted() && (this.preferSpecific || this.results.size() < 2)) {
                 State state = this.pending.removeFirst();
                 if (state.position() == this.text.length()) {
-                    if (state.fields().containsKey("operation")) this.results.add(state.fields());
+                    if (state.fields().containsKey("operation") && this.accepts.test(state.fields())) {
+                        if (this.preferSpecific && state.literalCharacters() > this.bestLiteralCharacters) {
+                            this.results.clear();
+                            this.bestLiteralCharacters = state.literalCharacters();
+                        }
+                        if (!this.preferSpecific || state.literalCharacters() == this.bestLiteralCharacters)
+                            this.results.add(state.fields());
+                    }
                     continue;
                 }
                 for (Production production : productions) {
                     if (this.exhausted()) break;
                     if (production.phase() >= state.phase() && Collections.disjoint(state.fields().keySet(), production.set().keySet()))
-                        this.match(production, 0, state.position(), state.fields());
+                        this.match(production, 0, state.position(), state.fields(), state.literalCharacters());
                 }
             }
         }
 
-        private void match(Production production, int partIndex, int from, Map<String, String> fields) {
+        private void match(Production production, int partIndex, int from, Map<String, String> fields, int literalCharacters) {
             if (++this.steps > MAX_STEPS) return;
             if (partIndex == production.parts().size()) {
                 if (Collections.disjoint(fields.keySet(), production.set().keySet())) {
                     Map<String, String> complete = new HashMap<>(fields);
                     complete.putAll(production.set());
-                    this.enqueue(from, production.phase(), Map.copyOf(complete));
+                    this.enqueue(from, production.phase(), Map.copyOf(complete), literalCharacters);
                 }
                 return;
             }
@@ -152,11 +178,12 @@ public final class DirectiveGrammar {
                     if (this.exhausted()) break;
                     Map<String, String> updated = new HashMap<>(fields);
                     updated.put(part.value(), field.value());
-                    this.match(production, partIndex + 1, field.end(), updated);
+                    this.match(production, partIndex + 1, field.end(), updated, literalCharacters);
                 }
             } else if (!part.value().isEmpty() && this.text.startsWith(part.value(), start)) {
                 int end = start + part.value().length();
-                if (boundaries(this.text, start, end)) this.match(production, partIndex + 1, end, fields);
+                if (boundaries(this.text, start, end)) this.match(production, partIndex + 1, end, fields,
+                        literalCharacters + part.value().codePointCount(0, part.value().length()));
             }
         }
 
@@ -176,8 +203,8 @@ public final class DirectiveGrammar {
             return matches;
         }
 
-        private void enqueue(int position, int phase, Map<String, String> fields) {
-            State state = new State(this.skipSpaces(position), phase, fields);
+        private void enqueue(int position, int phase, Map<String, String> fields, int literalCharacters) {
+            State state = new State(this.skipSpaces(position), phase, fields, this.preferSpecific ? literalCharacters : 0);
             if (this.visited.add(state)) this.pending.addLast(state);
         }
 

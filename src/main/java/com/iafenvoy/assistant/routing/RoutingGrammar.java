@@ -40,6 +40,14 @@ public final class RoutingGrammar extends SimpleJsonResourceReloadListener<Routi
         return server.getServerResources().managers().getListener(KEY).grammars.getOrDefault(new Key(scope, language), EMPTY);
     }
 
+    public static Map<String, DirectiveGrammar> forScope(MinecraftServer server, Identifier scope) {
+        Map<String, DirectiveGrammar> result = new HashMap<>();
+        server.getServerResources().managers().getListener(KEY).grammars.forEach((key, grammar) -> {
+            if (key.scope().equals(scope)) result.put(key.language(), grammar);
+        });
+        return Map.copyOf(result);
+    }
+
     @Override
     protected void apply(Map<Identifier, Entry> entries, @NonNull ResourceManager manager, @NonNull ProfilerFiller profiler) {
         Map<Key, List<DirectiveGrammar.Phrase>> phrases = new HashMap<>();

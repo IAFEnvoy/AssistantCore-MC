@@ -17,6 +17,10 @@ final class SemanticIndex {
     private final LexicalIndex<RoutingProfile.Bound> index;
 
     SemanticIndex(Collection<RoutingProfile.Bound> profiles, SemanticSettings settings, InputStream lexicon) throws IOException {
+        this(profiles, settings, new RoutingLexicon.Vocabulary(readLexicon(lexicon), Map.of()));
+    }
+
+    SemanticIndex(Collection<RoutingProfile.Bound> profiles, SemanticSettings settings, RoutingLexicon.Vocabulary vocabulary) {
         List<LexicalIndex.Example<RoutingProfile.Bound>> documents = new ArrayList<>();
         for (RoutingProfile.Bound profile : profiles) {
             Map<String, List<String>> texts = new LinkedHashMap<>(profile.examples());
@@ -30,10 +34,10 @@ final class SemanticIndex {
                     for (String text : new LinkedHashSet<>(language.getValue()))
                         documents.add(new LexicalIndex.Example<>(profile, language.getKey(), text));
         }
-        this.index = new LexicalIndex<>(documents, readLexicon(lexicon), true);
+        this.index = new LexicalIndex<>(documents, vocabulary.concepts(), true, vocabulary.weights());
     }
 
-    private static Map<String, Map<String, List<String>>> readLexicon(InputStream stream) throws IOException {
+    static Map<String, Map<String, List<String>>> readLexicon(InputStream stream) throws IOException {
         if (stream == null) throw new IOException("Missing routing lexicon");
         byte[] bytes = stream.readNBytes(131073);
         if (bytes.length > 131072) throw new IOException("Routing lexicon exceeds byte limit");

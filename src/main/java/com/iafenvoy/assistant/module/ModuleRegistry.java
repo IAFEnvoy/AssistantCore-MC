@@ -1,14 +1,15 @@
 package com.iafenvoy.assistant.module;
 
 import com.iafenvoy.assistant.AgentResult;
-import com.iafenvoy.assistant.AssistantException;
 import com.iafenvoy.assistant.AssistantException.Reason;
+import com.iafenvoy.assistant.AssistantException;
 import com.iafenvoy.assistant.action.ActionArguments;
 import com.iafenvoy.assistant.action.AgentAction;
 import com.iafenvoy.assistant.command.CommandRegistry;
 import com.iafenvoy.assistant.registry.AssistantRegistries;
 import com.iafenvoy.assistant.registry.ModuleScope;
 import com.iafenvoy.assistant.registry.ScopedRegistry;
+import com.iafenvoy.assistant.routing.DirectiveRouting;
 import com.iafenvoy.assistant.routing.ModelRoute;
 import com.iafenvoy.assistant.routing.ModuleRouting;
 import com.iafenvoy.assistant.routing.RoutingProfile;
@@ -30,6 +31,7 @@ public final class ModuleRegistry<C, R> {
     private final Map<Identifier, Entry<?, C, R>> modules = new LinkedHashMap<>();
     private final ScopedRegistry<Identifier, AgentModule<?, C, R>> variants = new ScopedRegistry<>((previous, next) -> previous.inputCodec() == next.inputCodec());
     private final Map<Identifier, RoutingProfile.Bound> profiles = new LinkedHashMap<>();
+    private final List<DirectiveRouting.Bound> directives = new ArrayList<>();
     private boolean frozen;
 
     public ModuleRegistry(ToolRegistry<C> tools, String commandNamespace) {
@@ -81,24 +83,28 @@ public final class ModuleRegistry<C, R> {
         if (!operations.stream().map(ToolRegistry.Tool::id).collect(Collectors.toSet()).equals(descriptor.tools()))
             throw new IllegalArgumentException("Module tool list does not match its descriptor");
         ModuleRouting<I> routing = module.routing();
-        if (!descriptor.interactive() && (!routing.commands().isEmpty() || routing.semantic().isPresent() || routing.shortcut().isPresent() || routing.explicit().isPresent()))
+        if (!descriptor.interactive() && (!routing.commands().isEmpty() || routing.semantic().isPresent() || routing.shortcut().isPresent() || routing.explicit().isPresent() || !routing.directives().isEmpty()))
             throw new IllegalArgumentException("Event-only modules cannot declare interactive entry points");
         // Explicit commands can authorize operations that remain absent from all automatic model routes.
         this.commands.validate(routing.commands());
         boolean readOnly = descriptor.interactive() && descriptor.policy().writeSteps() == 0
                 && operations.stream().noneMatch(ToolRegistry.Tool::write);
+        if (!routing.directives().isEmpty() && (!readOnly || !routing.semanticSelectable()))
+            throw new IllegalArgumentException("Local grammar requires a read-only, automatically selectable workflow: " + id);
         AgentResult.Action shortcut = routing.shortcut().map(value -> {
             I input = AgentAction.validate(module.inputCodec(), value.input());
             if (!readOnly) throw new IllegalArgumentException("Clarification shortcuts must be read-only");
             return new AgentResult.Action(value.labelKey(), input);
         }).orElse(null);
         RoutingProfile.Bound profile = routing.semantic().map(value -> value.bind(id, module.inputCodec(), readOnly && routing.semanticSelectable())).orElse(null);
+        List<DirectiveRouting.Bound> directives = routing.directives().stream().map(value -> value.bind(id, module.inputCodec())).toList();
         // Every declaration is validated before any registry is changed; shared tools keep instance identity.
         this.tools.registerScoped(scope, operations);
         this.modules.put(id, new Entry<>(module, routing, readOnly, shortcut));
         this.variants.register(scope, Map.of(id, module));
         this.commands.register(id, routing.commands());
         if (profile != null) this.profiles.put(id, profile);
+        this.directives.addAll(directives);
     }
 
     public synchronized void reject(Identifier id, RoutingProfile<?> profile) {
@@ -179,6 +185,10 @@ public final class ModuleRegistry<C, R> {
 
     public Collection<RoutingProfile.Bound> profiles() {
         return List.copyOf(this.profiles.values());
+    }
+
+    public List<DirectiveRouting.Bound> directives() {
+        return List.copyOf(this.directives);
     }
 
     public List<AgentResult.Action> shortcuts() {

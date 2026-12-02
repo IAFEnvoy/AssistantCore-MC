@@ -32,7 +32,11 @@ public final class HybridRouter<C extends HybridRouter.Context, R> implements Au
 
     public void start() {
         this.modules.freeze();
-        this.semantic.start(this.modules.profiles());
+        this.semantic.start(this.modules.profiles(), this.modules.directives());
+    }
+
+    public void reload(RoutingLexicon.Vocabulary vocabulary, Map<String, DirectiveGrammar> grammars) {
+        this.semantic.reload(vocabulary, grammars);
     }
 
     public RouteDecision route(C context, AgentAction input, String text) throws Exception {
